@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Routes, Route, Link, NavLink, useParams } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Link, NavLink, useParams, useNavigate } from 'react-router-dom'
 import {
   Film, Search, MapPin, Ticket, User, Menu, X, ChevronRight,
   Play, Star, Clock, CalendarDays, Armchair, CreditCard,
@@ -8,6 +8,21 @@ import {
 import './index.css'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+const ADMIN_AUTH_KEY = "cinebookAdminAuth";
+
+async function apiFetch(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  const token = sessionStorage.getItem(ADMIN_AUTH_KEY);
+
+  if (token && typeof url === "string" && url.startsWith(API_BASE)) {
+    headers.set("Authorization", `Basic ${token}`);
+  }
+
+  return window.fetch(url, {
+    ...options,
+    headers
+  });
+}
 
 const movies = [
   { id: '1', title: 'Dune: Part Two', genre: 'SCI-FI Â· ADVENTURE', rating: '8.8', duration: '2h 46m', color: 'dune', description: 'Journey beyond the known universe. A legendary cinematic experience awaits.', image: 'photo-1446776811953-b23d57bd21aa' },
@@ -109,7 +124,7 @@ function Cinemas() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    fetch(API_BASE + '/api/cinemas')
+    apiFetch(API_BASE + '/api/cinemas')
       .then(response => {
         if (!response.ok) throw new Error('Unable to load cinemas')
         return response.json()
@@ -177,7 +192,7 @@ function CinemaDetails() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/cinemas/${id}`)
+    apiFetch(`${API_BASE}/api/cinemas/${id}`)
       .then(response => {
         if (!response.ok) throw new Error('Cinema not found')
         return response.json()
@@ -252,8 +267,8 @@ function Shows() {
 
   useEffect(() => {
     Promise.all([
-      fetch(API_BASE + "/api/movies").then(r => r.json()),
-      fetch(API_BASE + "/api/cinemas").then(r => r.json())
+      apiFetch(API_BASE + "/api/movies").then(r => r.json()),
+      apiFetch(API_BASE + "/api/cinemas").then(r => r.json())
     ])
       .then(([movieData, cinemaData]) => {
         setMovies(movieData);
@@ -271,7 +286,7 @@ function Shows() {
     setLoading(true);
     setError("");
 
-    fetch(`${API_BASE}/api/shows?cinemaId=${cinemaId}&movieId=${movieId}&date=${date}`)
+    apiFetch(`${API_BASE}/api/shows?cinemaId=${cinemaId}&movieId=${movieId}&date=${date}`)
       .then(r => {
         if (!r.ok) throw new Error("Could not load showtimes");
         return r.json();
@@ -407,8 +422,8 @@ function Seats() {
   useEffect(() => {
     setLoading(true);
     Promise.all([
-      fetch(`${API_BASE}/api/shows/${showId}`),
-      fetch(`${API_BASE}/api/bookings/shows/${showId}/seats`)
+      apiFetch(`${API_BASE}/api/shows/${showId}`),
+      apiFetch(`${API_BASE}/api/bookings/shows/${showId}/seats`)
     ])
       .then(async ([showResponse, seatsResponse]) => {
         if (!showResponse.ok || !seatsResponse.ok) {
@@ -507,7 +522,7 @@ function Checkout() {
       return;
     }
 
-    fetch(`${API_BASE}/api/shows/${showId}`)
+    apiFetch(`${API_BASE}/api/shows/${showId}`)
       .then(r => {
         if (!r.ok) throw new Error("Show unavailable");
         return r.json();
@@ -579,7 +594,7 @@ function Payment() {
       return;
     }
 
-    fetch(`${API_BASE}/api/shows/${showId}`)
+    apiFetch(`${API_BASE}/api/shows/${showId}`)
       .then(response => {
         if (!response.ok) throw new Error("Show unavailable");
         return response.json();
@@ -600,7 +615,7 @@ function Payment() {
     setSubmitting(true);
 
     try {
-      const response = await fetch(API_BASE + "/api/bookings", {
+      const response = await apiFetch(API_BASE + "/api/bookings", {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
@@ -697,7 +712,7 @@ function Confirmation() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/bookings/${encodeURIComponent(id)}`)
+    apiFetch(`${API_BASE}/api/bookings/${encodeURIComponent(id)}`)
       .then(async response => {
         const data = await response.json();
         if (!response.ok) {
@@ -764,7 +779,7 @@ function Bookings() {
     setSearched(true);
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE}/api/bookings/customer?email=${encodeURIComponent(email.trim())}`
       );
 
@@ -862,7 +877,7 @@ function ManageMovies() {
   const loadMovies = async () => {
     try {
       setError("");
-      const response = await fetch(API_BASE + "/api/movies");
+      const response = await apiFetch(API_BASE + "/api/movies");
       if (!response.ok) throw new Error("Unable to load movies.");
       setMovies(await response.json());
     } catch (err) {
@@ -920,7 +935,7 @@ function ManageMovies() {
         price: Number(form.price)
       };
 
-      const response = await fetch(
+      const response = await apiFetch(
         editingId
           ? `${API_BASE}/api/movies/${editingId}`
           : API_BASE + "/api/movies",
@@ -953,7 +968,7 @@ function ManageMovies() {
       setError("");
       setMessage("");
 
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE}/api/movies/${movie.id}`,
         { method: "DELETE" }
       );
@@ -1120,7 +1135,7 @@ function ManageCinemas() {
   const loadCinemas = async () => {
     try {
       setError("");
-      const response = await fetch(API_BASE + "/api/cinemas");
+      const response = await apiFetch(API_BASE + "/api/cinemas");
       if (!response.ok) throw new Error("Unable to load cinemas.");
       setCinemas(await response.json());
     } catch (err) {
@@ -1165,7 +1180,7 @@ function ManageCinemas() {
     setMessage("");
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         editingId
           ? `${API_BASE}/api/cinemas/${editingId}`
           : API_BASE + "/api/cinemas",
@@ -1197,7 +1212,7 @@ function ManageCinemas() {
       setError("");
       setMessage("");
 
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE}/api/cinemas/${cinema.id}`,
         { method: "DELETE" }
       );
@@ -1387,9 +1402,9 @@ function ManageShowtimes() {
     try {
       setError("");
       const [showResponse, movieResponse, cinemaResponse] = await Promise.all([
-        fetch(API_BASE + "/api/shows/all"),
-        fetch(API_BASE + "/api/movies"),
-        fetch(API_BASE + "/api/cinemas")
+        apiFetch(API_BASE + "/api/shows/all"),
+        apiFetch(API_BASE + "/api/movies"),
+        apiFetch(API_BASE + "/api/cinemas")
       ]);
 
       if (!showResponse.ok || !movieResponse.ok || !cinemaResponse.ok) {
@@ -1460,7 +1475,7 @@ function ManageShowtimes() {
         ticketPrice: Number(form.ticketPrice)
       };
 
-      const response = await fetch(
+      const response = await apiFetch(
         editingId
           ? `${API_BASE}/api/shows/${editingId}`
           : API_BASE + "/api/shows",
@@ -1494,7 +1509,7 @@ function ManageShowtimes() {
       setError("");
       setMessage("");
 
-      const response = await fetch(
+      const response = await apiFetch(
         `${API_BASE}/api/shows/${show.id}`,
         { method: "DELETE" }
       );
@@ -1685,7 +1700,7 @@ function ManageBookings() {
   const loadBookings = async () => {
     try {
       setError("");
-      const response = await fetch(API_BASE + "/api/bookings/admin/all");
+      const response = await apiFetch(API_BASE + "/api/bookings/admin/all");
       if (!response.ok) throw new Error("Unable to load bookings.");
       setBookings(await response.json());
     } catch (err) {
@@ -1858,8 +1873,8 @@ function Analytics() {
     try {
       setError("");
       const [statsResponse, bookingsResponse] = await Promise.all([
-        fetch(API_BASE + "/api/bookings/admin/stats"),
-        fetch(API_BASE + "/api/bookings/admin/all")
+        apiFetch(API_BASE + "/api/bookings/admin/stats"),
+        apiFetch(API_BASE + "/api/bookings/admin/all")
       ]);
 
       if (!statsResponse.ok || !bookingsResponse.ok) {
@@ -2012,8 +2027,8 @@ function Admin() {
       setError("");
 
       const [statsResponse, bookingsResponse] = await Promise.all([
-        fetch(API_BASE + "/api/bookings/admin/stats"),
-        fetch(API_BASE + "/api/bookings/admin/all")
+        apiFetch(API_BASE + "/api/bookings/admin/stats"),
+        apiFetch(API_BASE + "/api/bookings/admin/all")
       ]);
 
       if (!statsResponse.ok || !bookingsResponse.ok) {
@@ -2199,6 +2214,158 @@ function Admin() {
     </PageShell>
   );
 }
+
+function AdminGate({ children }) {
+  const navigate = useNavigate();
+
+  const [authenticated, setAuthenticated] = useState(
+    () => Boolean(sessionStorage.getItem(ADMIN_AUTH_KEY))
+  );
+  const [username, setUsername] = useState("admin");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const login = async (event) => {
+    event.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      const token = btoa(`${username}:${password}`);
+
+      const response = await window.fetch(
+        API_BASE + "/api/bookings/admin/stats",
+        {
+          headers: { Authorization: `Basic ${token}` }
+        }
+      );
+
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("Incorrect admin username or password.");
+      }
+
+      if (!response.ok) {
+        throw new Error("Unable to verify admin login.");
+      }
+
+      sessionStorage.setItem(ADMIN_AUTH_KEY, token);
+      setAuthenticated(true);
+      setPassword("");
+    } catch (err) {
+      setError(err.message || "Backend connection failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const logout = () => {
+    sessionStorage.removeItem(ADMIN_AUTH_KEY);
+    setAuthenticated(false);
+    setPassword("");
+    navigate("/admin");
+  };
+
+  if (!authenticated) {
+    return (
+      <main className="inner-page">
+        <div className="page-heading">
+          <span className="eyebrow">CINEBOOK CONTROL ROOM</span>
+          <h1>Admin <em>login.</em></h1>
+          <p>Sign in to manage your cinema platform.</p>
+        </div>
+
+        <form
+          onSubmit={login}
+          style={{
+            maxWidth: "430px",
+            margin: "30px auto",
+            padding: "30px",
+            border: "1px solid var(--border, #333)",
+            borderRadius: "14px"
+          }}
+        >
+          <label style={{ display: "block", marginBottom: "8px" }}>
+            Admin username
+          </label>
+
+          <input
+            type="text"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete="username"
+            required
+            style={{
+              width: "100%",
+              padding: "13px",
+              marginBottom: "20px",
+              boxSizing: "border-box"
+            }}
+          />
+
+          <label style={{ display: "block", marginBottom: "8px" }}>
+            Password
+          </label>
+
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+            style={{
+              width: "100%",
+              padding: "13px",
+              marginBottom: "20px",
+              boxSizing: "border-box"
+            }}
+          />
+
+          {error && (
+            <p role="alert" style={{ color: "#e05252" }}>{error}</p>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="btn-primary"
+            style={{ width: "100%", cursor: "pointer" }}
+          >
+            {loading ? "Verifying..." : "Sign in to Admin"}
+          </button>
+
+          <p style={{ marginTop: "18px", fontSize: "13px", opacity: 0.7 }}>
+            Authorized administrators only.
+          </p>
+        </form>
+      </main>
+    );
+  }
+
+  return (
+    <>
+      <div style={{
+        display: "flex",
+        justifyContent: "flex-end",
+        alignItems: "center",
+        gap: "15px",
+        padding: "12px 5%",
+        borderBottom: "1px solid var(--border, #333)"
+      }}>
+        <span style={{ fontSize: "13px" }}>Admin session active</span>
+        <button
+          type="button"
+          onClick={logout}
+          className="btn-primary"
+          style={{ cursor: "pointer" }}
+        >
+          Logout
+        </button>
+      </div>
+      {children}
+    </>
+  );
+}
 function PageShell({eyebrow,title,subtitle,children}) {
   return <main className="inner-page"><div className="page-heading"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{subtitle}</p></div>{children}</main>
 }
@@ -2213,12 +2380,12 @@ function App() {
     <Route path="/cinemas" element={<Cinemas/>}/>
         <Route path="/cinemas/:id" element={<CinemaDetails />} /><Route path="/shows" element={<Shows/>}/><Route path="/booking/seats/:showId" element={<Seats/>}/>
     <Route path="/booking/checkout" element={<Checkout/>}/><Route path="/payment" element={<Payment/>}/><Route path="/booking/confirmation/:id" element={<Confirmation/>}/>
-    <Route path="/my-bookings" element={<Bookings/>}/><Route path="/profile" element={<Profile/>}/><Route path="/admin/movies" element={<ManageMovies/>}/>
-    <Route path="/admin/cinemas" element={<ManageCinemas/>}/>
-    <Route path="/admin/shows" element={<ManageShowtimes/>}/>
-    <Route path="/admin/bookings" element={<ManageBookings/>}/>
-    <Route path="/admin/analytics" element={<Analytics/>}/>
-    <Route path="/admin" element={<Admin/>}/>
+    <Route path="/my-bookings" element={<Bookings/>}/><Route path="/profile" element={<Profile/>}/><Route path="/admin/movies" element={<AdminGate><ManageMovies/></AdminGate>}/>
+    <Route path="/admin/cinemas" element={<AdminGate><ManageCinemas/></AdminGate>}/>
+    <Route path="/admin/shows" element={<AdminGate><ManageShowtimes/></AdminGate>}/>
+    <Route path="/admin/bookings" element={<AdminGate><ManageBookings/></AdminGate>}/>
+    <Route path="/admin/analytics" element={<AdminGate><Analytics/></AdminGate>}/>
+    <Route path="/admin" element={<AdminGate><Admin/></AdminGate>}/>
     <Route path="*" element={<PageShell eyebrow="NOT FOUND" title={<>This scene isn't <em>in the script.</em></>} subtitle="The page you're looking for doesn't exist."><Link className="btn-primary" to="/">Return home</Link></PageShell>}/>
   </Routes><Footer/></BrowserRouter>
 }
