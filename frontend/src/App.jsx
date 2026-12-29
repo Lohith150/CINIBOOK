@@ -85,7 +85,7 @@ function MovieCard({ movie }) {
     <div className="movie-info">
       <h3>{movie.title}</h3>
       <p>{movie.genre}</p>
-      <div className="movie-meta"><span><Clock size={13}/> {movie.duration}</span><span>2D Â· IMAX</span></div>
+      <div className="movie-meta"><span><Clock size={13}/> {formatDuration(movie.duration)}</span><span>2D Â· IMAX</span></div>
     </div>
   </Link>
 }
@@ -356,7 +356,7 @@ function Shows() {
                 onError={e => { e.currentTarget.style.visibility = "hidden"; }} />
               <span className="movie-choice-info">
                 <strong>{movie.title}</strong>
-                <small>{movie.genre} · {movie.duration} min</small>
+                <small>{movie.genre} · {formatDuration(movie.duration)} min</small>
                 <span className="choice-action">
                   {String(movieId) === String(movie.id) ? "✓ Selected" : "Choose movie"}
                 </span>
@@ -1128,7 +1128,7 @@ function ManageMovies() {
                 <div className="admin-movie-info">
                   <h3>{movie.title}</h3>
                   <p>{movie.genre} · {movie.language}</p>
-                  <p>{movie.duration} min · Rating {movie.rating}/10</p>
+                  <p>{formatDuration(movie.duration)} min · Rating {movie.rating}/10</p>
                   <strong>₹{Number(movie.price).toFixed(2)}</strong>
 
                   <div className="admin-form-actions">
