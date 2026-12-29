@@ -33,6 +33,33 @@ const movies = [
 
 const posterUrl = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=85`
 
+
+function formatDuration(minutes) {
+  const value = Number(minutes);
+  if (!Number.isFinite(value) || value <= 0) return "Runtime unavailable";
+  const hours = Math.floor(value / 60);
+  const mins = value % 60;
+  return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+}
+
+function useMovies() {
+  const [movies, setMovies] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    apiFetch(API_BASE + "/api/movies")
+      .then(response => {
+        if (!response.ok) throw new Error("Unable to load movies.");
+        return response.json();
+      })
+      .then(data => setMovies(Array.isArray(data) ? data : []))
+      .catch(() => setError("Unable to load movies. Please try again later."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return { movies, loading, error };
+}
 function Header() {
   const [open, setOpen] = useState(false)
   const links = [['Home', '/'], ['Explore', '/movies'], ['Cinemas', '/cinemas'], ['My Bookings', '/my-bookings']]
@@ -51,7 +78,7 @@ function Header() {
 function MovieCard({ movie }) {
   return <Link to={`/movies/${movie.id}`} className="movie-card">
     <div className="poster-wrap">
-      <img src={posterUrl(movie.image)} alt={movie.title}/>
+      {movie.posterUrl ? <img src={movie.posterUrl} alt={movie.title}/> : <div className="poster-placeholder">{movie.title}</div>}
       <span className="rating"><Star size={13} fill="currentColor"/> {movie.rating}</span>
       <span className="poster-play"><Play fill="currentColor"/></span>
     </div>
@@ -64,6 +91,7 @@ function MovieCard({ movie }) {
 }
 
 function Home() {
+  const { movies, loading, error } = useMovies();
   return <main>
     <section className="hero">
       <div className="hero-image"></div>
@@ -95,6 +123,7 @@ function Home() {
 }
 
 function Explore() {
+  const { movies, loading, error } = useMovies();
   const [query, setQuery] = useState('')
   const filtered = movies.filter(m => m.title.toLowerCase().includes(query.toLowerCase()))
   return <PageShell eyebrow="THE MOVIE COLLECTION" title={<>Find your next <em>favourite.</em></>} subtitle="Explore films, discover new worlds, and choose your next big-screen experience.">
@@ -105,12 +134,16 @@ function Explore() {
 }
 
 function MovieDetails() {
+  const { movies, loading, error } = useMovies();
   const { id } = useParams()
-  const movie = movies.find(m => m.id === id) || movies[0]
+  const movie = movies.find(m => String(m.id) === String(id));
+  if (loading) return <PageShell eyebrow="MOVIE DETAILS" title="Loading movie...">Please wait.</PageShell>;
+  if (error) return <PageShell eyebrow="MOVIE DETAILS" title="Unable to load movie">{error}</PageShell>;
+  if (!movie) return <PageShell eyebrow="MOVIE DETAILS" title="Movie not found">This movie is not available.</PageShell>;
   return <PageShell eyebrow="MOVIE DETAILS" title={<>{movie.title}</>} subtitle={movie.description}>
-    <div className="detail-layout"><img className="detail-poster" src={posterUrl(movie.image)} alt={movie.title}/><div className="detail-content">
+    <div className="detail-layout">{movie.posterUrl && <img className="detail-poster" src={movie.posterUrl} alt={movie.title}/>}<div className="detail-content">
       <span className="rating detail-rating"><Star size={14} fill="currentColor"/> {movie.rating} / 10</span>
-      <h2>{movie.title}</h2><p>{movie.genre}</p><p><Clock size={15}/> {movie.duration}</p>
+      <h2>{movie.title}</h2><p>{movie.genre}</p><p><Clock size={15}/> {formatDuration(movie.duration)}</p>
       <p className="detail-description">{movie.description}</p>
       <Link className="btn-primary" to={`/shows?movieId=${movie.id}`}>Book tickets <ArrowRight size={17}/></Link>
     </div></div>
