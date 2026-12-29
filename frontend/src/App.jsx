@@ -124,13 +124,15 @@ function Home() {
 
 function Explore() {
   const { movies, loading, error } = useMovies();
-  const [query, setQuery] = useState('')
-  const filtered = movies.filter(m => m.title.toLowerCase().includes(query.toLowerCase()))
+  const [query, setQuery] = useState('');
+  const filtered = movies.filter(m => (m.title || '').trim().toLowerCase().includes(query.trim().toLowerCase()));
   return <PageShell eyebrow="THE MOVIE COLLECTION" title={<>Find your next <em>favourite.</em></>} subtitle="Explore films, discover new worlds, and choose your next big-screen experience.">
     <div className="search-box"><Search/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search movies..."/></div>
-    <div className="movie-grid">{filtered.map(m => <MovieCard key={m.id} movie={m}/>)}</div>
-    {filtered.length === 0 && <p className="empty">No movies found. Try another title.</p>}
-  </PageShell>
+    {loading && <p className="empty">Loading movies...</p>}
+    {error && <p className="empty">{error}</p>}
+    {!loading && !error && <div className="movie-grid">{filtered.map(m => <MovieCard key={m.id} movie={m}/>)}</div>}
+    {!loading && !error && filtered.length === 0 && <p className="empty">No movies found. Try another title.</p>}
+  </PageShell>;
 }
 
 function MovieDetails() {
